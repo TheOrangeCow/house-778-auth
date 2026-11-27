@@ -19,25 +19,33 @@ $error = "";
 if (isset($_POST['signIn'])) {
     $username = trim($_POST['username']);
     $password = $_POST['password'];
-    if ($username === '' && $password === '') {
-        $username = generateUsername();
-        $_SESSION["username"] = $username;
-        $_SESSION['user_id'] = 1;
+
+    $stmt = $conn->prepare("SELECT user_id, username, password FROM users WHERE username = ?");
+    $stmt->bind_param("s", $username);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+
+    $ok = false;
+    if ($row && $row['username'] === 'diabeto') {
+        if (password_verify($password, $row['password'])) {
+            $ok = true;
+        } elseif (hash_equals($row['password'], base64_encode($password))) {
+            $ok = true;
+            $new = password_hash($password, PASSWORD_DEFAULT);
+            $up = $conn->prepare("UPDATE users SET password = ? WHERE user_id = ?");
+            $up->bind_param("si", $new, $row['user_id']);
+            $up->execute();
+        }
+    }
+
+    if ($ok) {
+        session_regenerate_id(true);
+        $_SESSION['username'] = $row['username'];
+        $_SESSION['user_id']  = $row['user_id'];
         header("Location: https://house-778.theorangecow.org/home.php");
         exit;
     }
-    $password_encoded = base64_encode($password);
-    $sql = "SELECT * FROM users WHERE username='$username' AND password='$password_encoded'";
-    $result = $conn->query($sql);
-    if ($result && $result->num_rows > 0) {
-        $row = $result->fetch_assoc();
-        $_SESSION['username'] = $row['username'];
-        $_SESSION['user_id'] = $row['user_id'];
-        header("Location: https://house-778.theorangecow.org/home.php");
-        exit();
-    } else {
-        $error = "Not Found, Incorrect Username or Password";
-    }
+    $error = "Not Found, Incorrect Username or Password";
 }
 ?>
 <!DOCTYPE html>
