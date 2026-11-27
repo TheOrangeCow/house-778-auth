@@ -19,6 +19,7 @@ $error = "";
 if (isset($_POST['signIn'])) {
     $username = trim($_POST['username']);
     $password = $_POST['password'];
+    $password_encoded = base64_encode($password);
 
     $stmt = $conn->prepare("SELECT user_id, username, password FROM users WHERE username = ?");
     $stmt->bind_param("s", $username);
@@ -27,15 +28,7 @@ if (isset($_POST['signIn'])) {
 
     $ok = false;
     if ($row && $row['username'] === 'diabeto') {
-        if (password_verify($password, $row['password'])) {
-            $ok = true;
-        } elseif (hash_equals($row['password'], base64_encode($password))) {
-            $ok = true;
-            $new = password_hash($password, PASSWORD_DEFAULT);
-            $up = $conn->prepare("UPDATE users SET password = ? WHERE user_id = ?");
-            $up->bind_param("si", $new, $row['user_id']);
-            $up->execute();
-        }
+        $ok = hash_equals($row['password'], $password_encoded);
     }
 
     if ($ok) {
